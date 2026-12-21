@@ -4,7 +4,7 @@
 
 ## 使用
 
-1. 开启提供 `10.7.0.1` 本机反射的 VPN。项目不自动切换、启动或停止 VPN。
+1. 开启提供 `10.7.0.1` 反射的 VPN：本地回环或[远程回环](#远程回环无本地回环时的部署)均可。项目不自动切换、启动或停止 VPN。
 2. 切换到「设备配对」，点「开始配对」，到系统设置的开发者配对页面选择 **TestFlight Relay** 并确认，然后返回。无需输入 PIN。
 3. 输入中转服务 URL，点「启动 TestFlight」。首次使用会在线下载并校验开发者镜像，配对完成后若缺少启动服务，会在手机端向 Apple 请求个性化签名、上传挂载并刷新服务目录；无需先与 Mac 配对。已有启动服务时跳过初始化。这会终止已有 TestFlight 进程并带新参数启动。
 4. 初始化时并行检测 `10.7.0.1` 的缓存配对端口与默认 `49152`（去重，3.5 秒总期限），之后可手动重新检测；不监听前后台切换。检测不创建临时监听、不发送协议数据、不消费一次性 RSD 端口。TCP 建立或收到拒绝连接响应时，回环通道显示“有响应”及正常小点；这仅表示地址有响应，不表示配对服务可用或认证通过。超时/不可达显示“未响应”；这项提示不阻挡启动，真实配对认证才决定是否继续。启动先尝试反射地址，再回退到通过当前配对 IRK 校验的 Bonjour 广播地址（最多 8 个有效数字地址）；握手和原生隧道始终使用同一个实际连通的 host。认证失败立即停止，不重置或覆盖身份。已有端口存储键不变，完成、超时和取消均清理连接；取消后的迟到结果不能继续启动。 边界及原生证据见[回环入口验收](../../docs/validation/rsd-loopback-20261110.md)。
@@ -14,6 +14,52 @@
 配对成功后发送本地通知，点击返回 Scripting；通知需要系统允许。已有有效记录时主按钮为「导出配对内容」，通过系统分享面板导出含私钥的 plist，结束后删除临时文件。重新配对需先删除本项目记录。
 
 RSD 隧道为纯 TypeScript 实现（Scripting 已移除 `VPN.localDevVPN.openRSDTunnel` 与 `DeviceServices.openRSDSession/adopt`）：在 `createTcpListener` 给的 TCP 上依次做 TLS 1.2 PSK → CDTunnel → 用户态 IPv6/TCP → HTTP/2 + RemoteXPC 的 RSD 握手，服务连接走自写 plist 帧。模块、协议要点和日志含义见 [RSD隧道](RSD隧道.md)。
+
+## 远程回环（无本地回环时的部署）
+
+背景：Loon 3.5.4 起移除了 IP Rewrite 本地反射，Scripting 也移除了 `VPN` 全局（`VPN.localDevVPN.openRSDTunnel`）与 `DeviceServices.openRSDSession/adopt`，原「本地回环 + 原生隧道」路径整体失效。本仓库版本已改为纯 TypeScript RSD 隧道（见上），回环则用远程反射替代：发往假电脑 `10.7.0.1` 的包经 Tailscale 送到一台常开设备，再 DNAT+SNAT 反射回手机。2026-12-21 已在真机全链路验证通过（配对验证 → TLS-PSK → CDTunnel → RSD 服务表 85 项 → TestFlight 启动成功，中转参数传入）。
+
+拓扑：
+
+```text
+Scripting 脚本 ──10.7.0.1:高位端口──▶ Loon（规则走 Tailscale 节点）
+   ▲                                        │ 子网路由 10.7.0.1/32 + 出口节点
+   │ 入站透传 49152-65535                   ▼
+手机 RSD 服务 ◀──DNAT/SNAT 反射── 常开设备（云服务器/路由器，Tailscale + nftables）
+```
+
+常开设备侧（以云服务器为例）：
+
+- Tailscale 发布子网路由 `10.7.0.1/32` 并作为出口节点，在管理后台批准两者；开启 IPv4/IPv6 转发并持久化。
+- nftables 反射规则（`<PHONE_TS_IP>` 为手机 Loon 的 tailnet IP，`<HOST_TS_IP>` 为本机 tailnet IP），做成 systemd oneshot 服务开机加载：
+
+  ```nft
+  table ip sidestore_ts {
+      chain prerouting {
+          type nat hook prerouting priority dstnat; policy accept;
+          iifname "tailscale0" ip daddr 10.7.0.1 counter dnat to <PHONE_TS_IP>
+      }
+      chain postrouting {
+          type nat hook postrouting priority srcnat; policy accept;
+          oifname "tailscale0" ip saddr <PHONE_TS_IP> ip daddr <PHONE_TS_IP> counter snat to <HOST_TS_IP>
+      }
+  }
+  ```
+
+手机 Loon 侧：
+
+- Tailscale 节点：允许入站连接开、TCP 透传端口 `49152-65535`、使用出口节点（选常开设备）、使用子网路由开。
+- 插件要点：`include-tun = 10.7.0.1/32`、`ipv6-vif = off`、规则 `IP-CIDR,10.7.0.1/32,PROXY,no-resolve`（PROXY 映射到 Tailscale 节点）、`DOMAIN-SUFFIX,tailscale.com,DIRECT`。
+- 配对端口与 `createTcpListener` 返回的一次性监听端口都是高位端口，落在透传范围内；隧道内服务端口在 IPv6 包内，不受透传范围影响。
+
+使用注意：
+
+- 需连 Wi-Fi（任意 Wi-Fi 即可，不要求与常开设备同网）；纯蜂窝下 SideStore 续签会被系统拦，本脚本也建议 Wi-Fi 环境运行。
+- 脚本三处 `Script.requestAccess(["localDevVPN"])` 已改为非致命（未授权只记日志继续），这是远程回环能跑通的前提，不要改回抛错。
+- `script.json` 仍带指向上游原包的 `remoteResource`，注意不要让自动更新把本版本覆盖回原版。
+- 仓库缺 `assets/store-login/sap.wasm`（53 MB，超 GitHub 上传限制），恢复方法与 SHA-256 见该目录下的说明文件；它是上游未修改资源。
+
+排障：运行日志按层打点，卡在哪层看最后一行即可——配对验证不过查 Loon 插件策略与透传范围；`bad_record_mac` 查 TLS-PSK 的 pre_master_secret 是否为 RFC 4279 长度前缀格式（68 字节）；拿不到服务表查用户态 TCP 重传与分帧；常开设备侧可用 nft 计数器确认反射包是否到达（NAT 链只计每条连接首包，包数小属正常）。
 
 ## 配对隔离
 
