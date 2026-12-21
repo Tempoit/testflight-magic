@@ -1,42 +1,33 @@
 {
+  "author": {
+    "homepage": "https://github.com/Tempoit",
+    "name": "Tempoit"
+  },
+  "color": "#007AFF",
+  "contributors": [],
+  "description": "通过纯 TypeScript RSD 隧道与 Tailscale 远程回环，以自定义 ServerRoot 启动 TestFlight。需要自备回环反射端，并已有或可导入设备配对记录。",
+  "entry": "index.tsx",
+  "icon": "paperplane.fill",
+  "iconImage": null,
   "intentInputTypes": [
     "Text",
     "URLs",
     "Images",
     "FileURLs"
   ],
-  "runInApp": true,
-  "entry": "index.tsx",
-  "author": null,
-  "version": "1.0.0",
   "localizedDescriptions": {
-    "pt": "",
-    "de": "",
-    "fr": "",
-    "en": "",
-    "ja": "",
-    "ru": "",
-    "zh": "",
-    "it": "",
-    "es": ""
+    "en": "Launch TestFlight with a custom ServerRoot through a pure-TypeScript RSD tunnel and a Tailscale remote loopback. Requires a self-hosted loopback reflector and an existing or importable device pairing.",
+    "zh": "通过纯 TypeScript RSD 隧道与 Tailscale 远程回环，以自定义 ServerRoot 启动 TestFlight。需要自备回环反射端，并已有或可导入设备配对记录。"
+  },
+  "localizedNames": {
+    "en": "TestFlight Magic - Remote Loopback",
+    "zh": "TestFlight魔法攻击-远程回环版"
   },
   "name": "TestFlight魔法攻击-远程回环版",
-  "localizedNames": {
-    "ja": "",
-    "zh": "",
-    "it": "",
-    "es": "",
-    "pt": "",
-    "de": "",
-    "fr": "",
-    "en": "",
-    "ru": ""
-  },
-  "color": "#007AFF",
-  "contributors": [],
-  "iconImage": null,
+  "permissions": [
+    "localDevVPN"
+  ],
   "remoteDefinitionId": null,
-  "icon": "paperplane.fill",
-  "description": "通过无码设备配对，以自定义 ServerRoot 启动 TestFlight。",
-  "permissions": null
+  "runInApp": true,
+  "version": "1.0.0"
 }

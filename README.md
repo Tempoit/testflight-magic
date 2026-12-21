@@ -9,6 +9,7 @@
 
 - Loon 插件「远程回环」：在 Loon 插件页通过链接添加 `https://raw.githubusercontent.com/Tempoit/testflight-magic/main/loon/%E8%BF%9C%E7%A8%8B%E5%9B%9E%E7%8E%AF.lpx`，添加后把 PROXY 策略映射到 Tailscale 节点并重连 Loon。raw 超时时可用 jsDelivr 镜像：`https://cdn.jsdelivr.net/gh/Tempoit/testflight-magic@main/loon/%E8%BF%9C%E7%A8%8B%E5%9B%9E%E7%8E%AF.lpx`。
 - Scripting 脚本：通过链接导入 `https://github.com/Tempoit/testflight-magic/releases/latest/download/TestFlight-RemoteLoopback.scripting`（Release 附件，含 `sap.wasm`；包内已移除指向上游的 `remoteResource`，不会被自动更新覆盖回原版）。
+- Script Library 收录：本仓库为公开、非 fork 的单脚本仓库，根目录含 `script.json` 与 `index.tsx`，并通过 GitHub topic `scripting-script` 被 Scripting 的社区发现索引收录（第三方条目，`trust: unverified`）。索引按仓库源码安装时不含 53 MB 的 `assets/store-login/sap.wasm`，商店登录相关功能会缺文件；需要完整功能时请使用上面的 Release 包。
 
 > 配对迁移：本包脚本名为「TestFlight魔法攻击-远程回环版」，与原脚本隔离、不会覆盖原脚本，但也不会继承原脚本的配对记录。已有已配对的旧脚本时，请先在旧脚本里「导出配对内容」，再在新脚本「导入已有配对」选择导出的 plist（通常几百字节，上限 64 KiB）；若导入报文件大小异常，先确认该 plist 已从 iCloud 下载到本机（文件旁无下载图标）或移到「我的 iPhone」本地文件夹再选，也可以用输入框导入粘贴 plist 全文。导出文件含配对私钥，导入成功后删除导出文件，不要转发；确认新脚本能启动前不要删旧脚本。
 >
@@ -68,7 +69,7 @@ Scripting 脚本 ──10.7.0.1:高位端口──▶ Loon（规则走 Tailscale
 
 - 需连 Wi-Fi（任意 Wi-Fi 即可，不要求与常开设备同网）；纯蜂窝下 SideStore 续签会被系统拦，本脚本也建议 Wi-Fi 环境运行。
 - 脚本三处 `Script.requestAccess(["localDevVPN"])` 已改为非致命（未授权只记日志继续），这是远程回环能跑通的前提，不要改回抛错。
-- `script.json` 仍带指向上游原包的 `remoteResource`，注意不要让自动更新把本版本覆盖回原版。
+- 仓库与 Release 包的 `script.json` 均已移除指向上游原包的 `remoteResource`，不会被自动更新覆盖回原版。
 - 仓库缺 `assets/store-login/sap.wasm`（53 MB，超 GitHub 上传限制），恢复方法与 SHA-256 见该目录下的说明文件；它是上游未修改资源。
 
 排障：运行日志按层打点，卡在哪层看最后一行即可——配对验证不过查 Loon 插件策略与透传范围；`bad_record_mac` 查 TLS-PSK 的 pre_master_secret 是否为 RFC 4279 长度前缀格式（68 字节）；拿不到服务表查用户态 TCP 重传与分帧；常开设备侧可用 nft 计数器确认反射包是否到达（NAT 链只计每条连接首包，包数小属正常）。
