@@ -5,6 +5,11 @@
 
 主要通过 RSD `com.apple.coredevice.appservice` 带 `-ServerRoot` 参数重新启动 `com.apple.TestFlight`。不含 AFC、IPA 安装或文件浏览；商店账号管理为上游可选功能（连接 Surge 控制接口，本地完成 Apple 登录后仅导入 CK、AMD、GUID 和公开设备配置），不用 Surge 时可忽略，不影响回环与 TestFlight 中转。
 
+## 远程添加
+
+- Loon 插件「远程回环」：在 Loon 插件页通过链接添加 `https://raw.githubusercontent.com/Tempoit/testflight-magic/main/loon/%E8%BF%9C%E7%A8%8B%E5%9B%9E%E7%8E%AF.lpx`，添加后把 PROXY 策略映射到 Tailscale 节点并重连 Loon。
+- Scripting 脚本：通过链接导入 `https://github.com/Tempoit/testflight-magic/releases/latest/download/TestFlight%E9%AD%94%E6%B3%95%E6%94%BB%E5%87%BB-%E8%BF%9C%E7%A8%8B%E5%9B%9E%E7%8E%AF%E7%89%88.scripting`（Release 附件，含 `sap.wasm`；包内已移除指向上游的 `remoteResource`，不会被自动更新覆盖回原版）。
+
 ## 使用
 
 1. 开启提供 `10.7.0.1` 反射的 VPN：本地回环或[远程回环](#远程回环无本地回环时的部署)均可。项目不自动切换、启动或停止 VPN。
