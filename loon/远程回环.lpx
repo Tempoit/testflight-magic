@@ -1,0 +1,11 @@
+#!name = 远程回环
+#!desc = 经 Tailscale 远程回环访问本机服务（SideStore 续签 / TestFlight 中转），10.7.0.1 走 PROXY 策略（映射到 Tailscale 节点，常开设备 DNAT+SNAT 反射回手机）
+#!loon_version = 3.5.3(1007)
+
+[General]
+ipv6-vif = off
+include-tun = 10.7.0.1/32
+
+[Rule]
+DOMAIN-SUFFIX,tailscale.com,DIRECT
+IP-CIDR,10.7.0.1/32,PROXY,no-resolve
