@@ -10,6 +10,10 @@
 - Loon 插件「远程回环」：在 Loon 插件页通过链接添加 `https://raw.githubusercontent.com/Tempoit/testflight-magic/main/loon/%E8%BF%9C%E7%A8%8B%E5%9B%9E%E7%8E%AF.lpx`，添加后把 PROXY 策略映射到 Tailscale 节点并重连 Loon。raw 超时时可用 jsDelivr 镜像：`https://cdn.jsdelivr.net/gh/Tempoit/testflight-magic@main/loon/%E8%BF%9C%E7%A8%8B%E5%9B%9E%E7%8E%AF.lpx`。
 - Scripting 脚本：通过链接导入 `https://github.com/Tempoit/testflight-magic/releases/latest/download/TestFlight-RemoteLoopback.scripting`（Release 附件，含 `sap.wasm`；包内已移除指向上游的 `remoteResource`，不会被自动更新覆盖回原版）。
 
+> 配对迁移：本包脚本名为「TestFlight魔法攻击-远程回环版」，与原脚本隔离、不会覆盖原脚本，但也不会继承原脚本的配对记录。已有已配对的旧脚本时，请先在旧脚本里「导出配对内容」，再在新脚本「导入已有配对」选择导出的 plist（通常几百字节，上限 64 KiB）；若导入报文件大小异常，先确认该 plist 已从 iCloud 下载到本机（文件旁无下载图标）或移到「我的 iPhone」本地文件夹再选，也可以用输入框导入粘贴 plist 全文。导出文件含配对私钥，导入成功后删除导出文件，不要转发；确认新脚本能启动前不要删旧脚本。
+>
+> 全新安装且没有现成 pairing.plist 时，能否现场配对取决于当前 Scripting 版本是否允许发布 `_remotepairing-pairable-host._tcp` Bonjour 服务。若日志出现 `localDevVPN 未授权` 并报 `Invalid Bonjour publication or undeclared service type`，说明当前 Scripting 不允许该脚本发布配对服务，远程回环也补不上这一步（它只反射后续的 TCP pair-verify / RSD）；此时需要导入已有 RemotePairing plist（可由旧脚本、电脑或其他配对工具生成），或换用支持该服务类型的 Scripting 版本。
+
 ## 使用
 
 1. 开启提供 `10.7.0.1` 反射的 VPN：本地回环或[远程回环](#远程回环无本地回环时的部署)均可。项目不自动切换、启动或停止 VPN。
