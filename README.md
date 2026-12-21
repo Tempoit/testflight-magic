@@ -1,6 +1,6 @@
 # TestFlight魔法攻击
 
-主要通过 RSD `com.apple.coredevice.appservice` 带 `-ServerRoot` 参数重新启动 `com.apple.TestFlight`。不含 AFC、IPA 安装或文件浏览；商店账号管理已连接 Surge 控制接口，本地完成 Apple 登录后仅导入 CK、AMD、GUID 和公开设备配置。
+主要通过 RSD `com.apple.coredevice.appservice` 带 `-ServerRoot` 参数重新启动 `com.apple.TestFlight`。不含 AFC、IPA 安装或文件浏览；商店账号管理为上游可选功能（连接 Surge 控制接口，本地完成 Apple 登录后仅导入 CK、AMD、GUID 和公开设备配置），不用 Surge 时可忽略，不影响回环与 TestFlight 中转。
 
 ## 使用
 
@@ -87,7 +87,9 @@ Scripting 脚本 ──10.7.0.1:高位端口──▶ Loon（规则走 Tailscale
 
 2026-10-31 采用 03「纸间」，设计规范与八种状态参考位于 `../../design/relay-paper/`，原型位于 `../../prototypes/relay-styles/`。卡片圆角 19pt、按钮圆角 13pt，导入按钮常驻浅底色；横向工作台独立布局。配对时保持同一运行详情实例，卡片高度与下方内容继承同一动画事务。
 
-## 商店账号页
+## 商店账号页（上游可选功能，依赖 Surge）
+
+> 本节为上游原版功能说明：账号页与 Surge 模块配套（会话创建、永久存储、版本同步）。本仓库的远程回环部署使用 Loon，不依赖 Surge；不用 Surge 时整节可忽略，TestFlight 中转不受影响。
 
 当前 TestFlight 版本经 RSD 只读查询后同步给 Surge，最低支持 4.4.1；版本与构建号使用独立永久存储。查询与接口选择职责、初始化回执及失败行为见[客户端协议](客户端协议.md)。
 
