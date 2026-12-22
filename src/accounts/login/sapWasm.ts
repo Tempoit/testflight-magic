@@ -5,6 +5,7 @@ import { createReadStream } from "node:fs"
 import { Transform } from "node:stream"
 import { createGunzip } from "node:zlib"
 import { logStoreLogin } from "./log"
+import { createStateSource } from "../../shared/EventBus"
 
 const SAP_WASM_SIZE = 53_890_585
 const SAP_WASM_SHA256 = "d5cedb84045079836df67f4708572068a4bd79ddc9b6fff46173d169ad8d43c9"
@@ -14,6 +15,29 @@ const SAP_WASM_GZIP_URL = "https://github.com/Tempoit/testflight-magic/releases/
 const CHUNK_SIZE = 256 * 1024
 
 let pending: Promise<string> | null = null
+
+export type SapWasmProgress = {
+  phase: "idle" | "downloading" | "verifying" | "decompressing" | "retrying"
+  fraction: number
+  message: string
+}
+
+const idleProgress: SapWasmProgress = { phase: "idle", fraction: 0, message: "" }
+export const sapWasmProgress = createStateSource<SapWasmProgress>(idleProgress)
+
+let lastProgressPercent = -1
+const reportProgress = (phase: SapWasmProgress["phase"], fraction: number, message: string): void => {
+  const clamped = Math.max(0, Math.min(1, fraction))
+  const percent = Math.round(clamped * 100)
+  const current = sapWasmProgress.read()
+  if (current.phase === phase && current.message === message && percent === lastProgressPercent) return
+  lastProgressPercent = percent
+  sapWasmProgress.write({ phase, fraction: clamped, message })
+}
+const resetProgress = (): void => {
+  lastProgressPercent = -1
+  sapWasmProgress.write(idleProgress)
+}
 
 const fileSize = async (path: string): Promise<number> => {
   try {
@@ -41,7 +65,7 @@ const waitForExpectedSize = async (path: string, size: number, signal?: AbortSig
 
 type StreamResult = { bytes: number; sha256: string }
 
-const hashFile = (path: string, signal?: AbortSignal): Promise<StreamResult> => new Promise((resolve, reject) => {
+const hashFile = (path: string, signal?: AbortSignal, onProgress?: (bytes: number) => void): Promise<StreamResult> => new Promise((resolve, reject) => {
   if (signal?.aborted) return reject(new Error("登录已取消"))
   const hash = createHash("sha256")
   const input = createReadStream(path, { highWaterMark: CHUNK_SIZE })
@@ -64,6 +88,7 @@ const hashFile = (path: string, signal?: AbortSignal): Promise<StreamResult> => 
     const bytesChunk = chunk as Uint8Array
     bytes += bytesChunk.length
     hash.update(bytesChunk)
+    onProgress?.(bytes)
   })
   input.on("error", error => finish(error instanceof Error ? error : new Error(String(error))))
   input.on("end", () => finish())
@@ -112,6 +137,7 @@ const decompressGzip = (source: string, destination: string, signal?: AbortSigna
         return
       }
       output.write(data)
+      reportProgress("decompressing", 0.6 + 0.4 * bytes / SAP_WASM_SIZE, `首次登录准备中：正在解压商店登录组件 ${Math.round(bytes / SAP_WASM_SIZE * 100)}%`)
       if (bytes >= nextLogBytes) {
         logStoreLogin("sap-wasm-decompressing", { bytes })
         nextLogBytes += 8 * 1024 * 1024
@@ -159,6 +185,7 @@ const downloadGzip = (destination: string, signal?: AbortSignal): Promise<void> 
     if (settled) return
     if (details.totalBytesWritten > lastBytes) lastProgress = Date.now()
     lastBytes = details.totalBytesWritten
+    reportProgress("downloading", 0.55 * Math.min(lastBytes, SAP_WASM_GZIP_SIZE) / SAP_WASM_GZIP_SIZE, `首次登录准备中：正在下载商店登录组件（约 28 MB）${Math.round(Math.min(lastBytes, SAP_WASM_GZIP_SIZE) / SAP_WASM_GZIP_SIZE * 100)}%`)
     if (lastBytes > SAP_WASM_GZIP_SIZE) finish(new Error("商店登录组件下载文件长度异常"))
   }
   task.onFinishDownload = (error, details) => {
@@ -203,6 +230,7 @@ const ensureSapWasm = async (signal?: AbortSignal): Promise<string> => {
     return cached
   }
 
+  reportProgress("downloading", 0, "首次登录准备中：正在下载商店登录组件（约 28 MB）0%")
   await FileManager.createDirectory(directory, true)
   const id = crypto.randomUUID()
   let gzipPartial = await findReusableGzip(directory, signal)
@@ -212,6 +240,7 @@ const ensureSapWasm = async (signal?: AbortSignal): Promise<string> => {
   let completed = false
   try {
     if (gzipPartial) {
+      reportProgress("decompressing", 0.6, "首次登录准备中：正在解压商店登录组件 0%")
       logStoreLogin("sap-wasm-download-reused", { bytes: SAP_WASM_GZIP_SIZE })
     } else {
       let lastError: unknown
@@ -221,7 +250,10 @@ const ensureSapWasm = async (signal?: AbortSignal): Promise<string> => {
           logStoreLogin("sap-wasm-download-start", { bytes: SAP_WASM_GZIP_SIZE, attempt })
           await downloadGzip(destination, signal)
           if (signal?.aborted) throw new Error("登录已取消")
-          const gzipResult = await hashFile(destination, signal)
+          reportProgress("verifying", 0.55, "首次登录准备中：正在校验商店登录组件")
+          const gzipResult = await hashFile(destination, signal, bytes => {
+            reportProgress("verifying", 0.55 + 0.05 * Math.min(bytes, SAP_WASM_GZIP_SIZE) / SAP_WASM_GZIP_SIZE, "首次登录准备中：正在校验商店登录组件")
+          })
           if (gzipResult.bytes !== SAP_WASM_GZIP_SIZE || gzipResult.sha256 !== SAP_WASM_GZIP_SHA256) {
             throw new Error("商店登录组件下载校验失败，请重试")
           }
@@ -234,6 +266,7 @@ const ensureSapWasm = async (signal?: AbortSignal): Promise<string> => {
           await FileManager.remove(destination).catch(() => {})
           if (signal?.aborted) throw new Error("登录已取消")
           if (attempt < 3) {
+            reportProgress("retrying", 0, `下载中断，正在自动重试（${attempt + 1}/3）…`)
             logStoreLogin("sap-wasm-download-retry", { attempt })
             await new Promise(resolve => setTimeout(resolve, attempt * 3000))
           }
@@ -241,6 +274,7 @@ const ensureSapWasm = async (signal?: AbortSignal): Promise<string> => {
       }
       if (!gzipPartial) throw lastError instanceof Error ? lastError : new Error(String(lastError))
     }
+    reportProgress("decompressing", 0.6, "首次登录准备中：正在解压商店登录组件 0%")
     logStoreLogin("sap-wasm-decompress-start", { bytes: SAP_WASM_SIZE })
     const wasmResult = await decompressGzip(gzipPartial, wasmPartial, signal)
     if (wasmResult.bytes !== SAP_WASM_SIZE || wasmResult.sha256 !== SAP_WASM_SHA256) {
@@ -273,6 +307,7 @@ export const resolveSapWasmPath = (signal?: AbortSignal): Promise<string> => {
   if (!pending) {
     pending = ensureSapWasm(signal).finally(() => {
       pending = null
+      resetProgress()
     })
   }
   return pending

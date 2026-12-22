@@ -9,7 +9,7 @@
 
 - Loon 插件「远程回环」：在 Loon 插件页通过链接添加 `https://raw.githubusercontent.com/Tempoit/testflight-magic/main/loon/%E8%BF%9C%E7%A8%8B%E5%9B%9E%E7%8E%AF.lpx`，添加后把 PROXY 策略映射到 Tailscale 节点并重连 Loon。raw 超时时可用 jsDelivr 镜像：`https://cdn.jsdelivr.net/gh/Tempoit/testflight-magic@main/loon/%E8%BF%9C%E7%A8%8B%E5%9B%9E%E7%8E%AF.lpx`。
 - Scripting 脚本：通过链接导入 `https://github.com/Tempoit/testflight-magic/releases/latest/download/TestFlight-RemoteLoopback.scripting`（Release 附件，含 `sap.wasm`；包内已移除指向上游的 `remoteResource`，不会被自动更新覆盖回原版）。
-- Script Library 收录：本仓库为公开、非 fork 的单脚本仓库，根目录含 `script.json` 与 `index.tsx`，并通过 GitHub topic `scripting-script` 被 Scripting 的社区发现索引收录（第三方条目，`trust: unverified`）。索引按仓库源码安装时不含 53 MB 的 `assets/store-login/sap.wasm`；自 v1.0.1 起，首次使用商店登录时会自动从本仓库 Release 下载约 28 MB 的 `sap.wasm.gz`，校验、解压并缓存，之后可离线使用。Release 包仍自带完整 `sap.wasm`，无需首次下载。
+- Script Library 收录：本仓库为公开、非 fork 的单脚本仓库，根目录含 `script.json` 与 `index.tsx`，并通过 GitHub topic `scripting-script` 被 Scripting 的社区发现索引收录（第三方条目，`trust: unverified`）。索引按仓库源码安装时不含 53 MB 的 `assets/store-login/sap.wasm`；自 v1.0.1 起，首次使用商店登录时会自动从本仓库 Release 下载约 28 MB 的 `sap.wasm.gz`，校验、解压并缓存，登录界面会显示首次准备进度，之后可离线使用。Release 包仍自带完整 `sap.wasm`，无需首次下载。
 
 > 配对迁移：本包脚本名为「TestFlight魔法攻击-远程回环版」，与原脚本隔离、不会覆盖原脚本，但也不会继承原脚本的配对记录。已有已配对的旧脚本时，请先在旧脚本里「导出配对内容」，再在新脚本「导入已有配对」选择导出的 plist（通常几百字节，上限 64 KiB）；若导入报文件大小异常，先确认该 plist 已从 iCloud 下载到本机（文件旁无下载图标）或移到「我的 iPhone」本地文件夹再选，也可以用输入框导入粘贴 plist 全文。导出文件含配对私钥，导入成功后删除导出文件，不要转发；确认新脚本能启动前不要删旧脚本。
 >

@@ -15,6 +15,7 @@ import { accountCardAnimation } from "../../../motion"
 import type { LoginFocus } from "./loginFocus"
 import { useStableAction } from "../../../hooks/useStableAction"
 import { selectStateSource } from "../../../shared/EventBus"
+import { sapWasmProgress } from "../../../accounts/login/sapWasm"
 
 const animateFormState = (change: () => void): void => { void withAnimation(accountCardAnimation(), change) }
 
@@ -24,6 +25,7 @@ export const AddAccount = ({ model, verification, close, maxHeight, wide = false
   const form = useBusState(model.form, animateFormState)
   const waitingSource = useMemo(() => selectStateSource(verification.source, value => value.kind !== "idle"), [verification])
   const waiting = useBusState(waitingSource, animateFormState)
+  const componentProgress = useBusState(sapWasmProgress, animateFormState)
   const alive = useRef(true), submitting = useRef(false)
   const retiring = useRef(false), lastContent = useRef<VirtualNode | null>(null)
   // 成功成卡时连同叶组件的显示快照一起冻结；实际验证会话仍正常取消和清理。
@@ -80,17 +82,21 @@ export const AddAccount = ({ model, verification, close, maxHeight, wide = false
       <LoginField title="输入密码" label="密码" value={password} onChanged={value => { changeCredentials(); setPassword(value) }} secret disabled={form.adding} focus={focus} />
       </VStack>
       </VStack>}
-      <VStack spacing={0} frame={{ height: form.adding && !waiting ? 34 : 0, alignment: "topLeading" }} clipped
+      <VStack spacing={0} frame={{ height: form.adding && !waiting ? componentProgress.phase === "idle" ? 34 : 76 : 0, alignment: "topLeading" }} clipped
         allowsHitTesting={false} accessibilityHidden={!form.adding || waiting}>
-      <HStack spacing={9} frame={{ height: 16 }} padding={{ top: 18 }} fixedSize={{ horizontal: false, vertical: true }}>
+      {componentProgress.phase === "idle" ? <HStack spacing={9} frame={{ height: 16 }} padding={{ top: 18 }} fixedSize={{ horizontal: false, vertical: true }}>
         <ProgressView progressViewStyle="circular" controlSize="small" tint={theme.accent} />
         <Text font={{ name: "PingFangSC-Regular", size: 12 }} foregroundStyle={theme.textSecondary}>正在登录商店，请稍候…</Text>
-      </HStack>
+      </HStack> : <VStack alignment="leading" spacing={8} padding={{ top: 18 }} fixedSize={{ horizontal: false, vertical: true }}>
+        <Text font={{ name: "PingFangSC-Regular", size: 12 }} foregroundStyle={theme.textSecondary}>{componentProgress.message}</Text>
+        <ProgressView progressViewStyle="linear" value={componentProgress.fraction} total={1} tint={theme.accent} accessibilityLabel={componentProgress.message} />
+        <Text font={{ name: "PingFangSC-Regular", size: 11 }} foregroundStyle={theme.textSecondary}>只需准备一次，完成后会自动继续登录，请勿关闭脚本。</Text>
+      </VStack>}
       </VStack>
       {!waiting ? <LoginFeedback message={error || form.error} retryAt={error ? undefined : form.retryAt} /> : null}
       {!waiting ? <ContinueVerification source={buttonSource} action={continueAction} /> : null}
       {!waiting ? actions : null}
-    </VStack>, [theme, wide, appleId, password, error, form, waiting, model, verification, close, onHeight, authenticated, focus, actions, verificationView, continueAction])
+    </VStack>, [theme, wide, appleId, password, error, form, waiting, componentProgress, model, verification, close, onHeight, authenticated, focus, actions, verificationView, continueAction])
   // 成功后的清理照常执行，旧表单只保留退场画面，避免验证页/进度行在形变中二次布局。
   lastContent.current = content
   return <ScrollView clipped frame={{ height: maxHeight }}>{content}</ScrollView>
