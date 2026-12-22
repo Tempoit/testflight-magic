@@ -5,10 +5,11 @@ export const createLoginFocus = () => {
     activate: (blur: () => void): void => { current = blur },
     release: (blur: () => void): void => { if (current === blur) current = undefined },
     blur: (): boolean => {
-      if (!current) return false
       const action = current
       current = undefined
-      action()
+      action?.()
+      // 密码管理器填充时输入框可能已先失焦并释放登记，但系统键盘仍在；
+      // 无论是否有登记的失焦动作，都要真正收起键盘。
       Keyboard.hide()
       return true
     },

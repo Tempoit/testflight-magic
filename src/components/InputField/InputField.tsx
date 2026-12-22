@@ -8,20 +8,20 @@ export type FieldFocus = { activate: (blur: () => void) => void; release: (blur:
 export type InputAppearance = { fill: Color; border: Color; accent: Color; secondary: Color }
 export type InputFieldProps = {
  title: string; value: string; onChanged: (value: string) => void; appearance?: Partial<InputAppearance>
- secure?: boolean; disabled?: boolean; focus?: FieldFocus; minimumHeight?: number
+ secure?: boolean; disabled?: boolean; focus?: FieldFocus; minimumHeight?: number; onSubmit?: () => void
  labels?: Partial<{ clear: string; reveal: string; conceal: string }>
- inputOptions?: Pick<CommonViewProps, "keyboardType" | "font" | "kerning" | "textInputAutocapitalization" | "autocorrectionDisabled">
+ inputOptions?: Pick<CommonViewProps, "keyboardType" | "font" | "kerning" | "textInputAutocapitalization" | "autocorrectionDisabled" | "textContentType" | "submitLabel">
 }
 const defaultAppearance: InputAppearance = { fill: "secondarySystemBackground", border: "separator", accent: "systemBlue", secondary: "secondaryLabel" }
 const defaultLabels = { clear: "Clear", reveal: "Show", conceal: "Hide" }
 
 export const InputField = ({ title, value, onChanged, appearance, secure = false, disabled = false, focus,
- minimumHeight = 46, labels, inputOptions = {} }: InputFieldProps): VirtualNode => {
+ minimumHeight = 46, labels, inputOptions = {}, onSubmit }: InputFieldProps): VirtualNode => {
   const colors = { ...defaultAppearance, ...appearance }, text = { ...defaultLabels, ...labels }
   const [focused, setFocused] = useState(false), [revealed, setRevealed] = useState(false)
   const blur = useStableAction(() => setFocused(false))
   useEffect(() => () => focus?.release(blur), [focus, blur])
-  const input = { title, value, onChanged, onFocus: () => { focus?.activate(blur); animateState(() => setFocused(true)) },
+  const input = { title, value, onChanged, onSubmit, onFocus: () => { focus?.activate(blur); animateState(() => setFocused(true)) },
     onBlur: () => { focus?.release(blur); animateState(blur) },
     textFieldStyle: "plain" as const, font: 13,
     frame: { minWidth: 0, maxWidth: Infinity }, textInputAutocapitalization: "never" as const, autocorrectionDisabled: true, ...inputOptions }

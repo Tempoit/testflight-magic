@@ -1,4 +1,4 @@
-import { VStack, HStack, Text, Spacer, GeometryReader, ScrollView, ProgressView, useState, useRef, useEffect, useMemo } from "scripting"
+import { VStack, HStack, Text, Spacer, GeometryReader, ScrollView, ProgressView, Button, Image, useState, useRef, useEffect, useMemo } from "scripting"
 import type { VirtualNode } from "scripting"
 import type { AccountsModel } from "../../../accounts/accountStore"
 import type { LoginVerification } from "../../../accounts/login/verificationState"
@@ -26,7 +26,7 @@ export const AddAccount = ({ model, verification, close, maxHeight, wide = false
   const waitingSource = useMemo(() => selectStateSource(verification.source, value => value.kind !== "idle"), [verification])
   const waiting = useBusState(waitingSource, animateFormState)
   const componentProgress = useBusState(sapWasmProgress, animateFormState)
-  const alive = useRef(true), submitting = useRef(false)
+  const alive = useRef(true), submitting = useRef(false), autofillBlurTimer = useRef<ReturnType<typeof setTimeout> | undefined>(), appleIdRef = useRef(""), passwordRef = useRef("")
   const retiring = useRef(false), lastContent = useRef<VirtualNode | null>(null)
   // 成功成卡时连同叶组件的显示快照一起冻结；实际验证会话仍正常取消和清理。
   const displayedVerification = useMemo(() => ({ ...verification, source: { ...verification.source,
@@ -38,7 +38,7 @@ export const AddAccount = ({ model, verification, close, maxHeight, wide = false
     retiring.current = true
     authenticated?.(id, refresh)
   })
-  useEffect(() => () => { alive.current = false }, [])
+  useEffect(() => () => { alive.current = false; clearTimeout(autofillBlurTimer.current) }, [])
   const submit = async (continueVerification = false): Promise<void> => {
     if (submitting.current) return
     if (continueVerification && !model.form.read().canContinueVerification) return
@@ -54,12 +54,20 @@ export const AddAccount = ({ model, verification, close, maxHeight, wide = false
       // 由本次操作结束来清理验证，不依赖 adding 状态先后触发页面 effect。
       verification.cancel()
     }
-    Thread.runInMain(() => { if (alive.current && success) { setPassword(""); if (!authenticated) close() } })
+    Thread.runInMain(() => { if (alive.current && success) { passwordRef.current = ""; setPassword(""); if (!authenticated) close() } })
   }
   const submitAction = useStableAction((): void => { void submit() })
   const continueAction = useStableAction((): void => { void submit(true) })
   const changeCredentials = (): void => {
     if (model.form.read().canContinueVerification) model.dismissFormError()
+  }
+  // 密码管理器/粘贴会一次性填入整段内容；两项都齐后自动收起键盘，避免挡住按钮。
+  // 手动逐字输入每次只增加少量字符，不会触发。
+  const maybeBlurAfterAutofill = (previous: string, next: string): void => {
+    // 密码管理器会同步连续填充两项，闭包里的另一项可能还没刷新，必须读 ref。
+    if (!next || !appleIdRef.current || !passwordRef.current || next.length - previous.length < 4) return
+    clearTimeout(autofillBlurTimer.current)
+    autofillBlurTimer.current = setTimeout(() => { if (alive.current) focus?.blur() }, 350)
   }
   const actions = useMemo(() => <HStack key="login-actions" transition={Transition.identity()} spacing={10} padding={{ top: 20 }}>
     <AccountButton key="cancel" title="取消" variant="neutral" action={close} />
@@ -75,12 +83,21 @@ export const AddAccount = ({ model, verification, close, maxHeight, wide = false
       {waiting ? verificationView : <VStack key="credentials" transition={Transition.opacity()} alignment="leading" spacing={0} disabled={form.adding}>
       <VStack alignment="leading" spacing={8} padding={{ top: 19 }}>
         <Text font={{ name: "PingFangSC-Regular", size: 12 }}>账号</Text>
-      <LoginField title="Apple ID 邮箱或手机号" label="账号" value={appleId} onChanged={value => { changeCredentials(); setAppleId(value) }} disabled={form.adding} focus={focus} />
+      <LoginField title="Apple ID 邮箱或手机号" label="账号" value={appleId} onChanged={value => { changeCredentials(); const previous = appleIdRef.current; appleIdRef.current = value; maybeBlurAfterAutofill(previous, value); setAppleId(value) }} disabled={form.adding} focus={focus} />
       </VStack>
       <VStack alignment="leading" spacing={8} padding={{ top: 19 }}>
         <Text font={{ name: "PingFangSC-Regular", size: 12 }}>密码</Text>
-      <LoginField title="输入密码" label="密码" value={password} onChanged={value => { changeCredentials(); setPassword(value) }} secret disabled={form.adding} focus={focus} />
+      <LoginField title="输入密码" label="密码" value={password} onChanged={value => { changeCredentials(); const previous = passwordRef.current; passwordRef.current = value; maybeBlurAfterAutofill(previous, value); setPassword(value) }} secret disabled={form.adding} focus={focus} onSubmit={submitAction} />
       </VStack>
+      {appleId && password && !form.adding ? <HStack spacing={0} padding={{ top: 10 }}><Spacer minLength={0} />
+        <Button action={() => focus?.blur()} buttonStyle="plain" accessibilityLabel="收起键盘">
+          <HStack spacing={5} padding={{ leading: 10, trailing: 10, top: 6, bottom: 6 }} foregroundStyle={theme.textAccent}
+            background={{ style: theme.surfaceRecessed, shape: { type: "rect", cornerRadius: 999 } }} contentShape={{ type: "rect", cornerRadius: 999 }}>
+            <Image systemName="keyboard.chevron.compact.down" font={13} accessibilityHidden />
+            <Text font={{ name: "PingFangSC-Regular", size: 12 }}>收起键盘</Text>
+          </HStack>
+        </Button>
+      </HStack> : null}
       </VStack>}
       <VStack spacing={0} frame={{ height: form.adding && !waiting ? componentProgress.phase === "idle" ? 34 : 76 : 0, alignment: "topLeading" }} clipped
         allowsHitTesting={false} accessibilityHidden={!form.adding || waiting}>
