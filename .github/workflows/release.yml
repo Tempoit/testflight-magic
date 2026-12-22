@@ -1,0 +1,96 @@
+name: Release
+
+# 推送到 main 且 script.json 变更时运行：读取版本号，打包完整脚本，
+# 若该版本 Release 不存在则自动创建并上传附件；已存在则只验证打包后跳过。
+# sap.wasm 不入仓，打包时从上一版 Release 的 sap.wasm.gz 还原并校验哈希。
+on:
+  push:
+    branches: [main]
+    paths:
+      - script.json
+      - .github/workflows/release.yml
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      SAP_WASM_GZ_SHA256: 9b6ba54f8a7aa3a6f5b3e34085e9b6f4bf8e858dde74fd9e4aa433a173e631df
+      SAP_WASM_SHA256: d5cedb84045079836df67f4708572068a4bd79ddc9b6fff46173d169ad8d43c9
+      SAP_WASM_SIZE: "53890585"
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 读取版本号
+        id: version
+        run: |
+          set -euo pipefail
+          VERSION=$(python3 -c "import json; d=json.load(open('script.json')); assert d['name']=='TestFlight魔法攻击-远程回环版', d['name']; assert not d.get('remoteResource'); print(d['version'])")
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "脚本版本：$VERSION"
+
+      - name: 还原 sap.wasm 并打包
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          gh release download --pattern sap.wasm.gz --dir dist
+          echo "$SAP_WASM_GZ_SHA256  dist/sap.wasm.gz" | sha256sum -c -
+          gzip -dc dist/sap.wasm.gz > assets/store-login/sap.wasm
+          echo "$SAP_WASM_SHA256  assets/store-login/sap.wasm" | sha256sum -c -
+          test "$(stat -c%s assets/store-login/sap.wasm)" = "$SAP_WASM_SIZE"
+          python3 - <<'PY'
+          import pathlib, zipfile
+          root = pathlib.Path('.')
+          files = []
+          for name in ['script.json', 'index.tsx', 'intent.tsx']:
+              files.append(root / name)
+          for name in ['src', 'assets']:
+              files.extend(p for p in (root / name).rglob('*') if p.is_file())
+          files = sorted(set(files), key=lambda p: p.as_posix())
+          out = pathlib.Path('dist/TestFlight-RemoteLoopback.scripting')
+          with zipfile.ZipFile(out, 'w', compression=zipfile.ZIP_DEFLATED, compresslevel=9) as z:
+              for p in files:
+                  z.write(p, p.as_posix())
+          with zipfile.ZipFile(out) as z:
+              info = z.getinfo('assets/store-login/sap.wasm')
+              assert info.file_size == 53890585, info.file_size
+              print(f'打包完成：{len(files)} 个文件，{out.stat().st_size} 字节')
+          PY
+          sha256sum dist/TestFlight-RemoteLoopback.scripting dist/sap.wasm.gz
+
+      - name: 创建 Release（已存在则跳过）
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+          COMMIT_MESSAGE: ${{ github.event.head_commit.message }}
+        run: |
+          set -euo pipefail
+          TAG="v$VERSION"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "Release $TAG 已存在，打包验证通过，跳过创建。"
+            exit 0
+          fi
+          {
+            echo "## 更新"
+            echo
+            if [ -n "${COMMIT_MESSAGE:-}" ]; then
+              echo "$COMMIT_MESSAGE"
+              echo
+            fi
+            echo "- 完整脚本包：TestFlight-RemoteLoopback.scripting"
+            echo "- 首次商店登录组件：sap.wasm.gz（源码安装时自动下载）"
+          } > dist/notes.md
+          gh release create "$TAG" \
+            dist/TestFlight-RemoteLoopback.scripting \
+            dist/sap.wasm.gz \
+            --target "$GITHUB_SHA" \
+            --title "远程回环版 $TAG" \
+            --notes-file dist/notes.md
+          echo "已发布 Release $TAG"
