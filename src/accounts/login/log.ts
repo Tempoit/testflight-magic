@@ -4,6 +4,7 @@ type LoginLog = {
   bytes?: number
   cookieCount?: number
   retryAfter?: number
+  attempt?: number
   hasUsername?: boolean
   hasDSID?: boolean
   hasAMD?: boolean

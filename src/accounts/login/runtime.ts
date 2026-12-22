@@ -3,12 +3,15 @@ import type { AbortSignal } from "scripting"
 import type { LoginRuntime, AMDHeaders } from "./types"
 import { readLoginIdentity, amdStateKey as stateKey } from "./identity"
 import { logStoreLogin } from "./log"
+import { resolveSapWasmPath } from "./sapWasm"
 
 const files = ["sap.wasm", "unicorn_x86.js", "wasm_exec.js", "crypto-api.mjs", "crypto-worker.js", "amd-generator.mjs", "state-store.mjs", "bridge.mjs"]
 const setupURLs = new Set(["https://s.mzstatic.com/sap/setupCert.plist", "https://fpinit.itunes.apple.com/v1/signSapSetup"])
 // WASM 在独立 Web Worker 运算；只在登录期间持有 WebView 与本地资源服务。
 export const createLoginRuntime = async (signal?: AbortSignal): Promise<LoginRuntime> => {
   if (signal?.aborted) throw new Error("登录已取消")
+  // 源码安装首次登录可能需要下载并解压 sap.wasm；完成后再启动 90 秒运行时计时。
+  const sapWasmPath = await resolveSapWasmPath(signal)
   const identity = readLoginIdentity(), server = new HttpServer()
   logStoreLogin("runtime-start")
   const web = new WebViewController({ ephemeral: true, settings: { inactiveSchedulingPolicy: "none" } })
@@ -26,7 +29,7 @@ export const createLoginRuntime = async (signal?: AbortSignal): Promise<LoginRun
   try {
     server.listenAddressIPv4 = "127.0.0.1"
     for (const name of files) {
-      const path = Script.directory + "/assets/store-login/" + name
+      const path = name === "sap.wasm" ? sapWasmPath : Script.directory + "/assets/store-login/" + name
       if (name.endsWith(".mjs")) {
         server.registerAsyncHandler("/" + name, async () => HttpResponse.raw(200, "OK", {
           headers: { "Content-Type": "text/javascript", "Cache-Control": "no-store" }, body: await FileManager.readAsData(path),
