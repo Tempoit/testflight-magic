@@ -10,7 +10,7 @@ export const storeHeaders = {
 export const testFlightDevice = {
   deviceModel: "iPhone14,3",
   headers: {
-    "User-Agent": "TestFlight/4.4.0 (iPhone; iOS 27.0.1; Scale/3.00) OasisBuild/692.1 Oasis/4.4.0 AMS/1 (dt:1) TSE/0",
+    "User-Agent": "MacAppStore/3.0 OasisBuild/692.1 Oasis/4.4.0 (Macintosh; OS X 27.2; 26B123) AppleWebKit/2625.2.8.11.9 AMS/1 (dt:1) TSE/0",
     "Accept-Language": "en-US", "X-Apple-Device-Model": "iPhone14,3",
   },
 }
