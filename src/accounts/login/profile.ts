@@ -6,11 +6,11 @@ export const storeHeaders = {
   "Accept-Language": "zh-Hans-SG", "X-Apple-Tz": "28800",
   Accept: "*/*", "Content-Type": "application/x-apple-plist",
 }
-// 登录匹配的公开协议配置；中转自行初始化或复用设备标识，不与登录 GUID 混用。
+// 中转设备必须是 iOS 设备：写成 Mac 会让 TestFlight 把 iOS-only 的 App 判为不兼容（无安装/更新按钮）。
 export const testFlightDevice = {
-  deviceModel: "Mac16,12",
+  deviceModel: "iPhone14,3",
   headers: {
-    "User-Agent": "MacAppStore/3.0 OasisBuild/692.1 Oasis/4.4.0 (Macintosh; OS X 27.2; 26B123) AppleWebKit/2625.2.8.11.9 AMS/1 (dt:1) TSE/0",
-    "Accept-Language": "en-US", "X-Apple-Device-Model": "Mac16,12",
+    "User-Agent": "TestFlight/4.4.0 (iPhone; iOS 27.0.1; Scale/3.00) OasisBuild/692.1 Oasis/4.4.0 AMS/1 (dt:1) TSE/0",
+    "Accept-Language": "en-US", "X-Apple-Device-Model": "iPhone14,3",
   },
 }
