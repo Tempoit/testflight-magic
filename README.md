@@ -7,6 +7,7 @@
 
 ## 远程添加
 
+- Loon 插件「TestFlight Relay（中转服务）」：**必需**。中转服务本身是 Loon 插件，拦截 `tf-relay.test` 并代理 TestFlight 账号/App 列表/兼容性判断；不装它脚本启动 TF 后没有账号数据。仓库：[Tempoit/tf-relay-loon](https://github.com/Tempoit/tf-relay-loon)，在 Loon 插件页通过链接添加 `https://cdn.jsdelivr.net/gh/Tempoit/tf-relay-loon@main/TestFlight-Relay.plugin` 并启用（原版为 Surge 模块，Loon 无法解析，不要装原版 .sgmodule）。注意 Loon 会缓存插件脚本，插件更新后若行为没变，删掉插件用同一链接重新添加。
 - Loon 插件「远程回环」：在 Loon 插件页通过链接添加 `https://raw.githubusercontent.com/Tempoit/testflight-magic/main/loon/%E8%BF%9C%E7%A8%8B%E5%9B%9E%E7%8E%AF.lpx`，添加后把 PROXY 策略映射到 Tailscale 节点并重连 Loon。raw 超时时可用 jsDelivr 镜像：`https://cdn.jsdelivr.net/gh/Tempoit/testflight-magic@main/loon/%E8%BF%9C%E7%A8%8B%E5%9B%9E%E7%8E%AF.lpx`。
 - Scripting 脚本：通过链接导入 `https://github.com/Tempoit/testflight-magic/releases/latest/download/TestFlight-RemoteLoopback.scripting`（Release 附件，含 `sap.wasm`；包内已移除指向上游的 `remoteResource`，不会被自动更新覆盖回原版）。
 - Script Library 收录：本仓库为公开、非 fork 的单脚本仓库，根目录含 `script.json` 与 `index.tsx`，并通过 GitHub topic `scripting-script` 被 Scripting 的社区发现索引收录（第三方条目，`trust: unverified`）。索引按仓库源码安装时不含 53 MB 的 `assets/store-login/sap.wasm`；自 v1.0.1 起，首次使用商店登录时会自动从本仓库 Release 下载约 28 MB 的 `sap.wasm.gz`，校验、解压并缓存，登录界面会显示首次准备进度，之后可离线使用。Release 包仍自带完整 `sap.wasm`，无需首次下载。
@@ -22,7 +23,7 @@
 3. 输入中转服务 URL，点「启动 TestFlight」。首次使用会在线下载并校验开发者镜像，配对完成后若缺少启动服务，会在手机端向 Apple 请求个性化签名、上传挂载并刷新服务目录；无需先与 Mac 配对。已有启动服务时跳过初始化。这会终止已有 TestFlight 进程并带新参数启动。
 4. 初始化时并行检测 `10.7.0.1` 的缓存配对端口与默认 `49152`（去重，3.5 秒总期限），之后可手动重新检测；不监听前后台切换。检测不创建临时监听、不发送协议数据、不消费一次性 RSD 端口。TCP 建立或收到拒绝连接响应时，回环通道显示“有响应”及正常小点；这仅表示地址有响应，不表示配对服务可用或认证通过。超时/不可达显示“未响应”；这项提示不阻挡启动，真实配对认证才决定是否继续。启动先尝试反射地址，再回退到通过当前配对 IRK 校验的 Bonjour 广播地址（最多 8 个有效数字地址）；握手和纯 TS 隧道始终使用同一个实际连通的 host。认证失败立即停止，不重置或覆盖身份。已有端口存储键不变，完成、超时和取消均清理连接；取消后的迟到结果不能继续启动。 边界及原生证据见回环入口验收（上游工作区文档，未随本仓库备份）。
 5. 右上角外观菜单支持跟随系统、白天、夜间，选择保存到本机。跟随系统时不锁定原生页面外观，通过系统主题事件同步配色，返回前台时重新查询；主动切换时读取当前系统主题，仅实际配色不同时播放切换动画。界面采用「纸间」暖白 / 暖炭灰主题，主题与关闭入口位于细分隔工具栏；实体纸色卡片和圆角按钮用于操作区。
-6. 中转服务器及域名解析需已就绪。`http://tf-relay.test` 为初始地址，不代表项目会创建该服务器。
+6. 中转服务需已就绪：先按「远程添加」装好 Loon 插件「TestFlight Relay（中转服务）」（[Tempoit/tf-relay-loon](https://github.com/Tempoit/tf-relay-loon)）并启用，`http://tf-relay.test` 由该插件拦截处理，不装插件则没有中转服务。
 
 配对成功后发送本地通知，点击返回 Scripting；通知需要系统允许。已有有效记录时主按钮为「导出配对内容」，通过系统分享面板导出含私钥的 plist，结束后删除临时文件。重新配对需先删除本项目记录。
 
