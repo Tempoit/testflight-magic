@@ -31,6 +31,8 @@ RSD 隧道为纯 TypeScript 实现（Scripting 已移除 `VPN.localDevVPN.openRS
 
 ## 远程回环（无本地回环时的部署）
 
+> 完整教程原文见 [docs/远程回环教程.md](docs/%E8%BF%9C%E7%A8%8B%E5%9B%9E%E7%8E%AF%E6%95%99%E7%A8%8B.md)（家里 OpenWrt 路由器版，含 SideStore/LiveContainer 续签设置）；本节是云服务器替代反射设备的部署要点。
+
 背景：Loon 3.5.4 起移除了 IP Rewrite 本地反射，Scripting 也移除了 `VPN` 全局（`VPN.localDevVPN.openRSDTunnel`）与 `DeviceServices.openRSDSession/adopt`，原「本地回环 + 原生隧道」路径整体失效。本仓库版本已改为纯 TypeScript RSD 隧道（见上），回环则用远程反射替代：发往假电脑 `10.7.0.1` 的包经 Tailscale 送到一台常开设备，再 DNAT+SNAT 反射回手机。2026-12-21 已在真机全链路验证通过（配对验证 → TLS-PSK → CDTunnel → RSD 服务表 85 项 → TestFlight 启动成功，中转参数传入）。
 
 拓扑：
